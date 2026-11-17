@@ -1,0 +1,26 @@
+
+[flake8]
+# Match Black's default line length
+max-line-length = 88
+
+# Ignore rules that conflict with Black formatting
+# E203: whitespace before ':' (in slice expressions)
+# W503: line break before binary operator
+extend-ignore = E203, W503
+
+# Exclude directories that do not contain project source code
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    venv,
+    env,
+    logs,
+    data,
+    build,
+    dist,
+    .pytest_cache
+
+# Optional: Set maximum cyclomatic complexity per function
+max-complexity = 12
+

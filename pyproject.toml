@@ -1,0 +1,64 @@
+
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "healthcare_data_pipeline"
+version = "1.0.0"
+description = "Production-ready Medallion healthcare pipeline with automated CI/CD quality gates"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0.0",
+    "pyarrow>=12.0.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "black>=23.0.0",
+    "flake8>=6.0.0",
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0"
+]
+
+[tool.black]
+line-length = 88
+target-version = ['py310']
+include = '\.py$'
+exclude = '''
+(
+  /(
+      \.eggs         # exclude standard root directories
+    | \.git
+    | \.hg
+    | \.mypy_cache
+    | \.tox
+    | \.venv
+    | _build
+    | buck-out
+    | build
+    | dist
+  )/
+)
+'''
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+# --cov with no value measures exactly the files in [tool.coverage.run] include.
+addopts = "--cov --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["."]
+
+[tool.coverage.run]
+# Gate only the pipeline layers. Alerting, config and tooling scripts are
+# still tested, but don't dilute (or pad) the number that matters.
+branch = true
+include = [
+    "ingest_bronze.py",
+    "build_silver.py",
+    "build_gold.py",
+    "export_quarantine_metrics.py",
+    "report_audit.py",
+    "reprocess_quarantine.py",
+    "run_history.py",
+]
+
+

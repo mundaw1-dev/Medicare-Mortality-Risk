@@ -1,0 +1,60 @@
+
+<?xml version="1.0" encoding="UTF-16"?>
+<!--
+  Daily 02:00 run of the Medallion pipeline.
+  Import (from an Administrator Command Prompt):
+    schtasks /create /tn "Healthcare Pipeline" /xml "C:\Code\healthcare_data_pipeline\pipeline_task.xml"
+  Test it immediately:
+    schtasks /run /tn "Healthcare Pipeline"
+  Each run writes data\logs\run_YYYYMMDD_HHMMSS.log; failures also send Slack/email.
+-->
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Author>DataEngineeringTeam</Author>
+    <Description>Automated Medallion Healthcare Pipeline Execution (Bronze -&gt; Silver -&gt; Gold)</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2026-11-13T02:00:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay>
+        <DaysInterval>1</DaysInterval>
+      </ScheduleByDay>
+    </CalendarTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <RunLevel>HighestAvailable</RunLevel>
+      <UserId>S-1-5-18</UserId>
+      <LogonType>ServiceAccount</LogonType>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdle>false</StopOnIdle>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>C:\Code\healthcare_data_pipeline\MAIN.BAT</Command>
+      <Arguments>--unattended</Arguments>
+      <WorkingDirectory>C:\Code\healthcare_data_pipeline</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
+
+

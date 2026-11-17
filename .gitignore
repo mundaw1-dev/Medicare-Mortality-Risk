@@ -1,0 +1,99 @@
+
+# ==========================================
+# PYTHON & ENVIRONMENT ARTIFACTS
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# ==========================================
+# SECRETS & CONFIGURATION
+# ==========================================
+.env
+.env.local
+.env.*
+!.env.example
+
+# ==========================================
+# DATABASES & PIPELINE DATA
+# ==========================================
+# Ignore all SQLite database files across the project
+*.db
+*.sqlite
+*.sqlite3
+
+# Ignore generated output files inside the data directory
+data/*.csv
+data/*.parquet
+data/*.db
+data/*.csv.gz
+data/*.csv.bz2
+# Steward corrections hold patient-level IDs
+data/corrections/
+
+# ==========================================
+# LOGS & EXECUTION TRACES
+# ==========================================
+logs/
+*.log
+requirements_frozen.txt
+
+# ==========================================
+# TESTING & COVERAGE
+# ==========================================
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# ==========================================
+# IDEs & OPERATING SYSTEMS
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+
+
+logs/
+
+
+# ==========================================
+# LARGE DATA, MODELS & EXPERIMENT TRACKING
+# ==========================================
+# Full 100k-patient extract (several files exceed GitHub's 100 MB limit)
+data_100000/
+*.duckdb
+data/models/
+data/reports/
+data/logs/
+mlruns/
+# Generated dump of all source files
+combined.txt
+New Text Document.txt

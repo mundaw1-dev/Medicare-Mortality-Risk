@@ -1,0 +1,12 @@
+# Streamlit settings for app.py (app.bat) and app_dashboard.py.
+# Streamlit reads this from the folder it is started in; the .bat files start
+# it from the project folder.
+[theme]
+base = "dark"
+primaryColor = "#6366f1"
+backgroundColor = "#020617"
+secondaryBackgroundColor = "#0f172a"
+textColor = "#f1f5f9"
+
+[browser]
+gatherUsageStats = false
