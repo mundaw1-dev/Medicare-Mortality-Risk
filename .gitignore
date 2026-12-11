@@ -1,0 +1,120 @@
+
+# ==========================================
+# PYTHON & ENVIRONMENT ARTIFACTS
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# ==========================================
+# SECRETS & CONFIGURATION
+# ==========================================
+.env
+.env.local
+.env.*
+!.env.example
+
+# ==========================================
+# DATABASES & PIPELINE DATA
+# ==========================================
+# Ignore all SQLite database files across the project
+*.db
+*.sqlite
+*.sqlite3
+
+# Ignore generated output files inside the data directory
+data/*.csv
+data/*.parquet
+data/*.db
+data/*.csv.gz
+data/*.csv.bz2
+# Steward corrections hold patient-level IDs
+data/corrections/
+
+# ==========================================
+# LOGS & EXECUTION TRACES
+# ==========================================
+logs/
+*.log
+requirements_frozen.txt
+
+# ==========================================
+# TESTING & COVERAGE
+# ==========================================
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# ==========================================
+# IDEs & OPERATING SYSTEMS
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+
+
+logs/
+
+
+# ==========================================
+# KEEP OUT OF GITHUB: large data, models, local state
+# ==========================================
+# Source extracts and every generated layer (rebuilt by BUILD.BAT / Update)
+data/
+data_*/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.csv.gz
+*.csv.bz2
+# Models and experiment tracking (rebuilt by training; mlflow.db and
+# worklist.db are already covered by *.db above)
+mlruns/
+mlartifacts/
+*.pkl
+# Generated bundles and scratch files
+combined.txt
+tests.txt
+New Text Document.txt
+# Docker: MLflow store when run outside the volumes
+mlflow/
+
+# Office lock files (left while a deck or document is open)
+~$*
+
+# Local copies and leftovers that aren't part of the project
+_to_delete/
+worklist-update/
+Claude outputs/
+*.bak
+*.lnk
+.coverage.*
+.cache/

@@ -1,0 +1,35 @@
+# Kept out of the image: local environments, data, models, secrets, scratch files.
+.venv/
+venv/
+.git/
+.github/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data and results live in volumes, never in the image.
+data/
+data_*/
+mlruns/
+mlartifacts/
+mlflow/
+*.db
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.pkl
+
+# Secrets: compose passes .env to the containers at run time.
+.env
+
+# Windows launchers, screenshots and scratch files.
+*.bat
+*.BAT
+*.png
+*.zip
+combined.txt
+_to_delete/
+tests.txt
+New Text Document.txt

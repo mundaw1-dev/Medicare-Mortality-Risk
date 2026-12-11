@@ -1,0 +1,67 @@
+# .gitlab-ci.yml - the same checks as .github/workflows/ci.yml, for GitLab.
+# Every push and merge request: Black + Flake8, then the full pytest suite with
+# the 90% coverage gate from pyproject.toml.
+# Slack alert on failure: add a masked CI/CD variable SLACK_WEBHOOK_URL
+# (Settings > CI/CD > Variables). Without it the alert is skipped.
+
+default:
+  image: python:3.10-slim
+  interruptible: true
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+cache:
+  key: pip-$CI_COMMIT_REF_SLUG
+  paths: [.cache/pip]
+
+# Run once per change: for merge requests, not twice for the same push.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages: [lint, test, notify]
+
+lint:
+  stage: lint
+  script:
+    # Same pins as requirements.txt, so CI and local checks agree.
+    - pip install black==24.3.0 flake8==7.0.0
+    - black --check --diff .
+    - flake8 . --extend-exclude .cache
+
+test:
+  stage: test
+  script:
+    - pip install -r requirements.txt
+    - python -m pytest -v --cov-report=xml
+  coverage: '/TOTAL.*\s(\d+(?:\.\d+)?)%/'
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths: [coverage.xml]
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+
+notify-slack:
+  stage: notify
+  when: on_failure
+  image:
+    name: curlimages/curl:latest
+    entrypoint: [""]
+  cache: []
+  script:
+    - |
+      if [ -z "$SLACK_WEBHOOK_URL" ]; then
+        echo "SLACK_WEBHOOK_URL not set - skipping Slack alert."
+        exit 0
+      fi
+      text="CI failed on ${CI_COMMIT_REF_NAME} (${CI_COMMIT_SHORT_SHA}) by ${GITLAB_USER_LOGIN}: ${CI_PIPELINE_URL}"
+      curl -sS --fail --max-time 10 -X POST -H 'Content-type: application/json' \
+        --data "{\"text\": \"${text}\"}" "$SLACK_WEBHOOK_URL"

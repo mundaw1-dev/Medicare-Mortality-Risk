@@ -1,0 +1,47 @@
+
+# Pre-commit hooks: run automatically on every `git commit`.
+# One-time setup (inside the activated .venv):
+#     pip install -r requirements.txt
+#     pre-commit install
+# Check every file now:
+#     pre-commit run --all-files
+# Versions match requirements.txt and CI, so all three agree.
+
+# pipeline_task.xml is UTF-16 (required by Task Scheduler); the text fixers
+# below work on bytes and would corrupt it.
+exclude: ^pipeline_task\.xml$
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: detect-private-key
+      # Stops data extracts and databases slipping past .gitignore.
+      - id: check-added-large-files
+        args: [--maxkb=500]
+
+  - repo: https://github.com/psf/black
+    rev: 24.3.0
+    hooks:
+      - id: black
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.0.0
+    hooks:
+      - id: flake8
+
+  - repo: local
+    hooks:
+      - id: no-env-files
+        name: Block .env files (they hold passwords)
+        entry: ".env files must never be committed - use .env.example"
+        language: fail
+        files: '(^|/)\.env$'
+
+

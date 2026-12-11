@@ -1,0 +1,9 @@
+source_code,concept_id,name,unit,unit_concept_id,low,high
+1751-7,3024561,Albumin [Mass/volume] in Serum or Plasma,g/L,8636,5,70
+2160-0,3016723,Creatinine [Moles/volume] in Serum or Plasma,umol/L,8749,10,2000
+718-7,3000963,Hemoglobin [Mass/volume] in Blood,g/L,8636,30,250
+sbp,3004249,Systolic blood pressure,mmHg,8876,50,260
+dbp,3012888,Diastolic blood pressure,mmHg,8876,20,160
+pulse,3027018,Heart rate,/min,8541,20,250
+weight_kg,3025315,Body weight,kg,9529,20,300
+height_cm,3036277,Body height,cm,8582,100,230

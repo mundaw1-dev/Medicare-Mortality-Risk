@@ -1,0 +1,77 @@
+# docker-compose.yml
+#
+#   docker compose build                 build the image (once, and after code changes)
+#   docker compose run --rm pipeline     build the data, train and score (an Update)
+#   docker compose up -d app api         start the Streamlit app and the worklist API
+#
+# Then open http://localhost:8501 (app) and http://localhost:8000 (worklist).
+# Both are published on 127.0.0.1 only: the app has no sign-in, and both show
+# patient-level data. See docs/DOCKER.md.
+
+x-common: &common
+  build: .
+  image: medicare-mortality-risk:latest
+  env_file: .env          # API_KEY and the optional alert settings
+  environment:
+    SOURCE_DIR: /sources  # the folder mounted below
+    # Ollama on the host computer, for "Explain in plain English" (optional).
+    OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"  # Linux; Docker Desktop has it built in
+  volumes:
+    - data:/app/data                 # Bronze/Silver/Gold, reports, logs, worklist.db
+    - mlflow:/app/mlflow             # MLflow runs and model registry
+    - mlruns:/app/mlruns             # MLflow model files
+    # Source files, read-only: ONE folder of OMOP files (its subfolders are read
+    # too, so not data_1000 itself, which holds several versions). Change
+    # SOURCE_FOLDER in .env, e.g. ./data_100000/2023-2025_omop54_remapped
+    - ${SOURCE_FOLDER:-./data_1000/2023-2025_omop54_remapped}:/sources:ro
+
+services:
+  pipeline:
+    <<: *common
+    profiles: ["pipeline"]  # only runs when asked: docker compose run --rm pipeline
+    command: ["bash", "docker/pipeline.sh"]
+
+  app:
+    <<: *common
+    command:
+      - streamlit
+      - run
+      - app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+      - --client.toolbarMode=minimal
+      - --theme.base=dark
+      - --theme.primaryColor=#6366f1
+      - --theme.backgroundColor=#020617
+      - --theme.secondaryBackgroundColor=#0f172a
+      - --theme.textColor=#f1f5f9
+    ports:
+      - "127.0.0.1:8501:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  api:
+    <<: *common
+    command: ["python", "app_api.py"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  data:
+  mlflow:
+  mlruns:

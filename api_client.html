@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en" class="scheme-dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Care Team Worklist · Medicare Patient Mortality Risk</title>
+  <!-- Tailwind CSS (browser build). Needs internet access to load. -->
+  <script src="/static/tailwind-browser.js"></script>
+  <style>
+    .field { width: 100%; border-radius: .5rem; border: 1px solid #334155; background: #020617; padding: .45rem .7rem; font-size: .875rem; color: #f1f5f9; }
+    .field:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgb(99 102 241 / .3); }
+    .btn { border-radius: .5rem; padding: .45rem .9rem; font-size: .875rem; font-weight: 600; }
+    .btn:disabled { opacity: .5; }
+    .row-active { background: rgb(99 102 241 / .14) !important; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+
+<header class="border-b border-slate-800 bg-slate-900">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+    <div>
+      <h1 class="text-xl font-semibold tracking-tight">Care Team Worklist</h1>
+      <p class="text-sm text-slate-400">Medicare patients most likely to die in the next <span class="horizon">12 months</span>: who to contact first, and why</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-300">
+        <span id="status-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+        <span id="status-text">Checking…</span>
+      </span>
+      <input id="api-key" type="password" autocomplete="off" placeholder="API key" class="field !w-44 font-mono">
+      <label class="flex items-center gap-1.5 text-xs text-slate-400">
+        <input id="remember" type="checkbox" class="h-4 w-4 accent-indigo-500"> Remember
+      </label>
+      <button id="reload-btn" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700" title="Use the model from the latest Update">Reload model</button>
+      <a href="/docs" target="_blank" class="text-sm font-medium text-indigo-400 hover:underline">API docs</a>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-7xl space-y-5 px-6 py-6">
+
+  <div id="file-warning" class="hidden rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+    This page was opened as a file. Start <code class="font-mono">app_api.bat</code> and open
+    <a class="font-medium underline" href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a> instead.
+  </div>
+  <p id="error" class="hidden rounded-lg bg-rose-500/10 p-3 text-sm text-rose-300"></p>
+
+  <div class="grid gap-5 lg:grid-cols-12">
+
+    <!-- ===== Worklist ===== -->
+    <section class="rounded-xl border border-slate-800 bg-slate-900 lg:col-span-7">
+      <div class="border-b border-slate-800 p-4">
+        <div id="tabs" class="flex flex-wrap gap-1"></div>
+        <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <label class="text-xs text-slate-400">Risk at least
+            <select id="f-risk" class="field mt-1">
+              <option value="0" selected>Everyone</option>
+              <option value="0.05">5%</option><option value="0.1">10%</option>
+              <option value="0.15">15%</option><option value="0.25">25%</option>
+              <option value="0.5">50%</option>
+            </select>
+          </label>
+          <label class="text-xs text-slate-400">Condition
+            <select id="f-condition" class="field mt-1"><option value="">Any</option></select>
+          </label>
+          <label class="text-xs text-slate-400">Age at least
+            <input id="f-age" type="number" min="0" placeholder="Any" class="field mt-1">
+          </label>
+          <label class="text-xs text-slate-400">Find patient ID
+            <input id="f-find" type="number" min="0" placeholder="ID, then Enter" class="field mt-1">
+          </label>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span id="summary" class="text-sm text-slate-400"></span>
+          <button id="download-btn" class="text-sm font-medium text-indigo-400 hover:underline">Download list (CSV)</button>
+        </div>
+      </div>
+      <div class="max-h-[70vh] overflow-auto">
+        <table class="w-full text-sm">
+          <thead class="sticky top-0 z-10 bg-slate-800 text-left text-xs uppercase tracking-wide text-slate-400">
+            <tr><th class="px-3 py-2">Risk</th><th class="px-3 py-2">Patient</th><th class="px-3 py-2">Why on the list</th><th class="px-3 py-2">Status</th></tr>
+          </thead>
+          <tbody id="rows" class="divide-y divide-slate-800"></tbody>
+        </table>
+        <p id="empty" class="hidden p-6 text-center text-sm text-slate-400"></p>
+      </div>
+      <div class="flex justify-center border-t border-slate-800 p-3">
+        <button id="more-btn" class="hidden text-sm font-medium text-indigo-400 hover:underline">Show more</button>
+      </div>
+    </section>
+
+    <!-- ===== Patient ===== -->
+    <section class="lg:col-span-5">
+      <div class="sticky top-4 rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <div id="detail-empty" class="py-16 text-center text-sm text-slate-400">
+          Pick a patient from the list to see why they're on it,<br>their history, and to record what you did.
+        </div>
+        <div id="detail" class="hidden space-y-5">
+          <div>
+            <div class="flex items-baseline justify-between gap-3">
+              <h2 id="d-title" class="text-lg font-semibold"></h2>
+              <span id="d-status" class="rounded-full px-2 py-0.5 text-xs font-semibold"></span>
+            </div>
+            <div class="mt-2 flex items-end gap-3">
+              <span id="d-risk" class="text-4xl font-semibold tabular-nums"></span>
+              <span class="pb-1 text-sm text-slate-400">chance of dying in the next <span class="horizon">12 months</span></span>
+            </div>
+            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800"><div id="d-bar" class="h-2 rounded-full"></div></div>
+            <p id="d-avg" class="mt-1 text-xs text-slate-500"></p>
+          </div>
+
+          <div>
+            <h3 class="mb-2 text-sm font-semibold">Why</h3>
+            <div id="d-reasons" class="space-y-1.5"></div>
+            <button id="explain-btn" class="mt-3 text-sm font-medium text-indigo-400 hover:underline disabled:opacity-50">Explain in plain English</button>
+            <div id="d-explain" class="mt-2 hidden rounded-lg bg-slate-950/60 p-3 text-sm leading-relaxed text-slate-200"></div>
+            <p id="d-explain-meta" class="mt-1 hidden text-xs text-slate-500"></p>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="rounded-lg bg-slate-950/60 p-2"><div id="d-adm" class="text-lg font-semibold tabular-nums"></div><div class="text-xs text-slate-400">Admissions</div></div>
+            <div class="rounded-lg bg-slate-950/60 p-2"><div id="d-ae" class="text-lg font-semibold tabular-nums"></div><div class="text-xs text-slate-400">A&amp;E</div></div>
+            <div class="rounded-lg bg-slate-950/60 p-2"><div id="d-recent" class="text-lg font-semibold tabular-nums"></div><div class="text-xs text-slate-400">Recent visits</div></div>
+            <div class="rounded-lg bg-slate-950/60 p-2"><div id="d-last" class="pt-1 text-sm font-semibold tabular-nums"></div><div class="text-xs text-slate-400">Last visit</div></div>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <h3 class="mb-2 text-sm font-semibold">Visits by year</h3>
+              <div id="d-years" class="space-y-1 text-xs"></div>
+            </div>
+            <div>
+              <h3 class="mb-2 text-sm font-semibold">Conditions, first recorded</h3>
+              <div id="d-conds" class="space-y-1 text-xs"></div>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+            <h3 class="mb-2 text-sm font-semibold">What did you do?</h3>
+            <div id="d-choices" class="flex flex-wrap gap-2"></div>
+            <textarea id="d-note" rows="2" maxlength="2000" placeholder="Note (optional), e.g. spoke to daughter, GP visit booked" class="field mt-3"></textarea>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              <button id="save-next-btn" class="btn bg-indigo-500 text-white hover:bg-indigo-400">Save and next patient</button>
+              <button id="save-btn" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700">Save</button>
+              <span id="d-saved" class="text-xs text-slate-500"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== What-if ===== -->
+  <details class="rounded-xl border border-slate-800 bg-slate-900">
+    <summary class="cursor-pointer select-none p-4 text-sm font-semibold">Check a patient who isn't on the list <span class="font-normal text-slate-400">· e.g. a new referral</span></summary>
+    <div class="grid gap-5 border-t border-slate-800 p-5 lg:grid-cols-2">
+      <form id="single-form" class="space-y-3">
+        <div id="numbers" class="grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
+        <label class="block text-xs text-slate-400">Sex
+          <select name="is_female" class="field mt-1"><option value="">Not given</option><option value="true">Female</option><option value="false">Male</option></select>
+        </label>
+        <div id="conditions" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-300"></div>
+        <button type="submit" class="btn bg-indigo-500 text-white hover:bg-indigo-400">Check risk</button>
+      </form>
+      <div id="single-result" class="hidden">
+        <div class="flex items-end gap-3">
+          <span id="s-risk" class="text-4xl font-semibold tabular-nums"></span>
+          <span class="pb-1 text-sm text-slate-400">chance of dying in the next <span class="horizon">12 months</span></span>
+        </div>
+        <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800"><div id="s-bar" class="h-2 rounded-full"></div></div>
+        <h3 class="mb-2 mt-4 text-sm font-semibold">What raises it most</h3>
+        <div id="s-reasons" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </details>
+
+  <p class="text-xs text-slate-500">
+    Demonstration on synthetic Medicare data, not for clinical use. Risk = probability of death in the next <span class="horizon">12 months</span>,
+    from history up to the end of the data. Statuses and notes are saved in <code class="font-mono">data\worklist.db</code> and kept across updates.
+  </p>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const pct = p => `${(p * 100).toFixed(1)}%`;
+  const el = (tag, cls = "", text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const num = v => v == null ? "–" : Number(v).toLocaleString();
+  const STATUS_STYLE = {
+    to_review: "bg-slate-700 text-slate-200", contacted: "bg-emerald-500/15 text-emerald-300",
+    referred: "bg-sky-500/15 text-sky-300", no_action: "bg-slate-800 text-slate-400",
+  };
+  let STATUSES = [{ key: "to_review", label: "To review" }, { key: "contacted", label: "Contacted" },
+                  { key: "referred", label: "Referred" }, { key: "no_action", label: "No action needed" }];
+  const statusLabel = k => (STATUSES.find(s => s.key === k) || {}).label || k;
+  const view = { status: "to_review", limit: 50 };
+  let list = [], current = null, choice = null, FEATURES = [], CONDITIONS = [];
+
+  if (location.protocol === "file:") $("file-warning").classList.remove("hidden");
+
+  // ---- API key ----
+  const KEY_STORE = "synpuf-api-key";
+  const store = {
+    get() { try { return localStorage.getItem(KEY_STORE); } catch { return null; } },
+    set(v) { try { localStorage.setItem(KEY_STORE, v); } catch {} },
+    clear() { try { localStorage.removeItem(KEY_STORE); } catch {} },
+  };
+  const saved = store.get();
+  if (saved) { $("api-key").value = saved; $("remember").checked = true; }
+  const syncKey = () => $("remember").checked ? store.set($("api-key").value) : store.clear();
+  $("remember").addEventListener("change", syncKey);
+  let keyTimer;
+  $("api-key").addEventListener("input", () => { syncKey(); clearTimeout(keyTimer); keyTimer = setTimeout(loadList, 400); });
+
+  async function api(path, method = "GET", body) {
+    const opts = { method, headers: { "X-API-Key": $("api-key").value.trim() } };
+    if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(path, opts); } catch { throw new Error("Can't reach the API. Is app_api.bat running?"); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const d = data.detail;
+      if (res.status === 403) throw new Error("Enter the API key (the API_KEY line in .env) at the top right.");
+      if (Array.isArray(d)) throw new Error(d.map(e => `${e.loc.slice(1).join(" › ")}: ${e.msg}`).join("; "));
+      throw new Error(d || `Request failed (HTTP ${res.status}).`);
+    }
+    return data;
+  }
+  const showError = msg => { $("error").textContent = msg || ""; $("error").classList.toggle("hidden", !msg); };
+
+  function riskColour(p) {
+    if (p >= 0.5) return { bar: "bg-rose-500", text: "text-rose-300" };
+    if (p >= 0.15) return { bar: "bg-amber-500", text: "text-amber-300" };
+    return { bar: "bg-emerald-500", text: "text-emerald-300" };
+  }
+  const who = p => [p.age != null ? `${Math.round(p.age)}` : null, p.sex].filter(Boolean).join(" ");
+
+  // ---- reasons as bars ----
+  function reasonBars(box, reasons, lowering = []) {
+    const all = [...reasons, ...lowering];
+    const max = Math.max(1, ...all.map(r => Math.abs(r.points)));
+    box.replaceChildren(...all.map(r => {
+      const up = r.points > 0;
+      const row = el("div", "grid grid-cols-[1fr_8rem_3.5rem] items-center gap-2 text-sm");
+      row.append(el("span", "truncate", r.reason));
+      const track = el("div", "h-2 overflow-hidden rounded-full bg-slate-800");
+      const bar = el("div", `h-2 rounded-full ${up ? "bg-rose-400" : "bg-emerald-400"}`);
+      bar.style.width = `${(Math.abs(r.points) / max) * 100}%`;
+      track.append(bar);
+      row.append(track, el("span", `text-right text-xs tabular-nums ${up ? "text-rose-300" : "text-emerald-300"}`, `${up ? "+" : ""}${r.points.toFixed(1)}`));
+      return row;
+    }));
+    if (!all.length) box.replaceChildren(el("p", "text-sm text-slate-500", "No explanation available for this model."));
+  }
+
+  // ---- worklist ----
+  function renderTabs(counts) {
+    const tabs = [...STATUSES.map(s => ({ ...s, n: counts ? counts[s.key] : null })),
+                  { key: "all", label: "All", n: counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null }];
+    $("tabs").replaceChildren(...tabs.map(t => {
+      const b = el("button", `rounded-lg px-3 py-1.5 text-sm font-medium ${view.status === t.key ? "bg-indigo-500 text-white" : "text-slate-300 hover:bg-slate-800"}`,
+                   t.n == null ? t.label : `${t.label} (${t.n.toLocaleString()})`);
+      b.addEventListener("click", () => { view.status = t.key; view.limit = 50; loadList(); });
+      return b;
+    }));
+  }
+
+  async function loadList() {
+    const params = new URLSearchParams({ min_risk: $("f-risk").value, status: view.status, limit: view.limit });
+    if ($("f-condition").value) params.set("condition", $("f-condition").value);
+    if ($("f-age").value) params.set("min_age", $("f-age").value);
+    try {
+      const r = await api(`/worklist?${params}`);
+      showError("");
+      STATUSES = r.statuses;
+      list = r.patients;
+      if (r.horizon) document.querySelectorAll(".horizon").forEach(e => { e.textContent = r.horizon; });
+      renderTabs(r.by_status);
+      const risk = Number($("f-risk").value);
+      $("summary").textContent = `${r.matching.toLocaleString()} patients${risk ? ` at ${Math.round(risk * 100)}%+ risk` : ""}` +
+        `${r.as_of ? `, as of ${r.as_of}` : ""} · showing ${list.length.toLocaleString()}`;
+      const shownTotal = view.status === "all" ? r.matching : (r.by_status[view.status] || 0);
+      $("more-btn").classList.toggle("hidden", list.length >= shownTotal || view.limit >= 500);
+      renderRows();
+    } catch (e) {
+      list = []; renderTabs(null); renderRows(); showError(e.message);
+    }
+  }
+
+  function renderRows() {
+    $("rows").replaceChildren(...list.map(p => {
+      const c = riskColour(p.risk);
+      const tr = el("tr", "cursor-pointer hover:bg-slate-800/60");
+      if (current && current.person_id === p.person_id) tr.classList.add("row-active");
+      tr.dataset.id = p.person_id;
+      const riskTd = el("td", "px-3 py-2.5 align-top");
+      riskTd.append(el("div", `text-base font-semibold tabular-nums ${c.text}`, pct(p.risk)));
+      const track = el("div", "mt-1 h-1.5 w-16 overflow-hidden rounded-full bg-slate-800");
+      const bar = el("div", `h-1.5 rounded-full ${c.bar}`); bar.style.width = pct(p.risk);
+      track.append(bar); riskTd.append(track);
+      const whoTd = el("td", "px-3 py-2.5 align-top");
+      whoTd.append(el("div", "font-medium", `#${p.person_id}`), el("div", "text-xs text-slate-400", who(p) || "–"));
+      const whyTd = el("td", "px-3 py-2.5 align-top");
+      const chips = el("div", "flex flex-wrap gap-1");
+      (p.reasons.length ? p.reasons : p.conditions.map(c => ({ reason: c }))).forEach(r =>
+        chips.append(el("span", "rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-200", r.reason)));
+      whyTd.append(chips);
+      if (p.note) whyTd.append(el("div", "mt-1 text-xs italic text-slate-500", p.note));
+      const stTd = el("td", "px-3 py-2.5 align-top");
+      stTd.append(el("span", `whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[p.status] || ""}`, statusLabel(p.status)));
+      tr.append(riskTd, whoTd, whyTd, stTd);
+      tr.addEventListener("click", () => openPatient(p.person_id));
+      return tr;
+    }));
+    const empty = !list.length && $("error").classList.contains("hidden");
+    $("empty").textContent = view.status === "to_review" ? "Nobody left to review with these filters." : "No patients match.";
+    $("empty").classList.toggle("hidden", !empty);
+  }
+
+  ["f-risk", "f-condition"].forEach(id => $(id).addEventListener("change", () => { view.limit = 50; loadList(); }));
+  let ageTimer;
+  $("f-age").addEventListener("input", () => { clearTimeout(ageTimer); ageTimer = setTimeout(loadList, 400); });
+  $("f-find").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.value) openPatient(Number(e.target.value)); });
+  $("more-btn").addEventListener("click", () => { view.limit = Math.min(500, view.limit + 50); loadList(); });
+
+  // ---- one patient ----
+  async function openPatient(id) {
+    try {
+      const p = await api(`/patients/${id}`);
+      showError("");
+      current = p;
+      renderDetail(p);
+      document.querySelectorAll("#rows tr").forEach(tr => tr.classList.toggle("row-active", Number(tr.dataset.id) === id));
+    } catch (e) { showError(e.message); }
+  }
+
+  // ---- plain-English explanation (local language model) ----
+  $("explain-btn").addEventListener("click", async () => {
+    if (!current) return;
+    const id = current.person_id, btn = $("explain-btn"), box = $("d-explain"), meta = $("d-explain-meta");
+    btn.disabled = true; btn.textContent = "Writing…";
+    box.textContent = "Asking the language model…";
+    box.classList.remove("hidden"); meta.classList.add("hidden");
+    try {
+      const r = await api(`/patients/${id}/explain`);
+      if (!current || current.person_id !== id) return;  // moved on to another patient
+      box.textContent = r.text;
+      meta.textContent = r.source === "llm"
+        ? `Written by ${r.model} ${r.model.endsWith(":cloud") ? "on Ollama's cloud servers (sent off this computer)" : "on this computer"} in ${r.seconds.toFixed(1)} s. Every number was checked against the risk model's output.`
+        : `Standard wording shown. ${r.error || ""}`;
+      meta.classList.remove("hidden");
+    } catch (e) { box.textContent = e.message; }
+    finally { btn.disabled = false; btn.textContent = "Explain in plain English"; }
+  });
+
+  function renderDetail(p) {
+    $("detail-empty").classList.add("hidden");
+    $("detail").classList.remove("hidden");
+    const c = riskColour(p.risk);
+    $("d-title").textContent = `Patient #${p.person_id}${who(p) ? ` · ${who(p)}` : ""}`;
+    $("d-risk").textContent = pct(p.risk);
+    $("d-risk").className = `text-4xl font-semibold tabular-nums ${c.text}`;
+    $("d-bar").className = `h-2 rounded-full ${c.bar}`;
+    $("d-bar").style.width = pct(p.risk);
+    $("d-avg").textContent = p.average_risk
+      ? `About ${(p.risk / p.average_risk).toFixed(1)}× the average patient (${pct(p.average_risk)}). Each bar is the percentage points that item adds or takes away.`
+      : "";
+    reasonBars($("d-reasons"), p.reasons, p.reasons_lowering);
+    $("d-explain").classList.add("hidden");
+    $("d-explain-meta").classList.add("hidden");
+    $("d-adm").textContent = num(p.admissions);
+    $("d-ae").textContent = num(p.ae_visits);
+    $("d-recent").textContent = num(p.recent_visits);
+    $("d-last").textContent = p.last_visit || "–";
+    $("d-years").replaceChildren(...(p.visits_by_year.length ? p.visits_by_year.map(y => {
+      const r = el("div", "flex justify-between gap-2 text-slate-300");
+      r.append(el("span", "font-medium", y.period),
+               el("span", "tabular-nums text-slate-400", `${y.admissions} adm · ${y.ae_visits} A&E · ${y.other_visits} other`));
+      return r;
+    }) : [el("span", "text-slate-500", "No visits found.")]));
+    $("d-conds").replaceChildren(...(p.condition_history.length ? p.condition_history.map(h => {
+      const r = el("div", "flex justify-between gap-2 text-slate-300");
+      r.append(el("span", "", h.condition), el("span", "tabular-nums text-slate-400", h.first_recorded || "–"));
+      return r;
+    }) : [el("span", "text-slate-500", "None of the tracked conditions.")]));
+    $("d-note").value = p.note || "";
+    $("d-saved").textContent = p.updated_at ? `Last updated ${p.updated_at} UTC` : "";
+    setChoice(p.status);
+  }
+
+  function setChoice(key) {
+    choice = key;
+    $("d-status").className = `rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[current.status] || ""}`;
+    $("d-status").textContent = statusLabel(current.status);
+    $("d-choices").replaceChildren(...STATUSES.map(s => {
+      const b = el("button", `rounded-lg border px-3 py-1.5 text-sm ${choice === s.key ? "border-indigo-500 bg-indigo-500/20 text-white" : "border-slate-700 text-slate-300 hover:bg-slate-800"}`, s.label);
+      b.addEventListener("click", () => setChoice(s.key));
+      return b;
+    }));
+  }
+
+  async function save(next) {
+    if (!current) return;
+    const id = current.person_id;
+    const idx = list.findIndex(p => p.person_id === id);
+    try {
+      const r = await api(`/patients/${id}/review`, "PUT", { status: choice, note: $("d-note").value });
+      current = { ...current, ...r };
+      setChoice(r.status);
+      $("d-saved").textContent = `Saved${r.updated_at ? ` · ${r.updated_at} UTC` : ""}`;
+      await loadList();
+      if (next) {
+        const after = list.find((p, i) => i >= Math.max(idx, 0) && p.person_id !== id) || list.find(p => p.person_id !== id);
+        if (after) openPatient(after.person_id);
+      }
+    } catch (e) { showError(e.message); }
+  }
+  $("save-btn").addEventListener("click", () => save(false));
+  $("save-next-btn").addEventListener("click", () => save(true));
+
+  // ---- download ----
+  $("download-btn").addEventListener("click", () => {
+    // Quote every text cell; a leading = + - @ would make Excel run it as a formula.
+    const q = s => { let t = String(s ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
+    const head = "person_id,risk,age,sex,admissions,ae_visits,recent_visits,conditions,why,status,note";
+    const lines = list.map(p => [p.person_id, p.risk, p.age ?? "", p.sex ?? "", p.admissions ?? "", p.ae_visits ?? "", p.recent_visits ?? "",
+      q(p.conditions.join("; ")), q(p.reasons.map(r => r.reason).join("; ")), statusLabel(p.status), q(p.note)].join(","));
+    const blob = new Blob([[head, ...lines].join("\n")], { type: "text/csv" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "worklist.csv" });
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+
+  // ---- what-if ----
+  const DEFAULTS = { age: 78, inpatient_visits: 1, total_visits: 20, recent_visits: 5 };
+  async function loadFields() {
+    try { FEATURES = await api("/features"); } catch { FEATURES = []; }
+    $("numbers").replaceChildren(...FEATURES.map(f => {
+      const l = el("label", "block text-xs text-slate-400", f.label);
+      const i = Object.assign(el("input", "field mt-1"), { name: f.field, type: "number", min: 0, step: 1, value: DEFAULTS[f.field] ?? "" });
+      l.append(i); return l;
+    }));
+    try { CONDITIONS = await api("/conditions"); } catch { CONDITIONS = []; }
+    $("conditions").replaceChildren(...CONDITIONS.map(c => {
+      const l = el("label", "flex items-center gap-2");
+      l.append(Object.assign(el("input", "h-4 w-4 accent-indigo-500"), { type: "checkbox", name: c.field }), c.label);
+      return l;
+    }));
+    CONDITIONS.forEach(c => $("f-condition").append(Object.assign(el("option", "", c.label), { value: c.field })));
+  }
+  $("single-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const form = e.currentTarget, patient = {};
+    FEATURES.forEach(f => { const v = form.elements[f.field].value; if (v !== "") patient[f.field] = Number(v); });
+    if (form.elements.is_female.value) patient.is_female = form.elements.is_female.value === "true";
+    CONDITIONS.forEach(c => { patient[c.field] = form.elements[c.field].checked; });
+    try {
+      const r = await api("/predict", "POST", patient);
+      showError("");
+      const c = riskColour(r.mortality_probability);
+      $("s-risk").textContent = pct(r.mortality_probability);
+      $("s-risk").className = `text-4xl font-semibold tabular-nums ${c.text}`;
+      $("s-bar").className = `h-2 rounded-full ${c.bar}`;
+      $("s-bar").style.width = pct(r.mortality_probability);
+      reasonBars($("s-reasons"), r.reasons);
+      $("single-result").classList.remove("hidden");
+    } catch (err) { showError(err.message); }
+  });
+
+  // ---- model status ----
+  async function refreshHealth() {
+    try {
+      const h = await api("/health");
+      if (h.horizon) document.querySelectorAll(".horizon").forEach(e => { e.textContent = h.horizon; });
+      $("status-dot").className = `h-2 w-2 rounded-full ${h.model_loaded ? "bg-emerald-500" : "bg-amber-500"}`;
+      $("status-text").textContent = h.model_loaded ? `Model ${h.model_run_id.slice(0, 8)}` : "No model";
+      $("status-text").title = h.model_run_id || h.detail || "";
+    } catch (e) {
+      $("status-dot").className = "h-2 w-2 rounded-full bg-rose-500";
+      $("status-text").textContent = "API unreachable";
+    }
+  }
+  $("reload-btn").addEventListener("click", async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try { await api("/reload", "POST", {}); await loadList(); } catch (err) { showError(err.message); }
+    btn.disabled = false;
+    refreshHealth();
+  });
+
+  renderTabs(null);
+  loadFields().then(loadList);
+  refreshHealth();
+  setInterval(refreshHealth, 30000);
+})();
+</script>
+</body>
+</html>

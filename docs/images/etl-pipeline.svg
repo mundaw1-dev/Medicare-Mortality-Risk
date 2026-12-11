@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" font-family="Segoe UI, Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>Medicare Mortality Risk data pipeline (ETL)</title>
+  <desc>Source files load into Bronze, are validated and reconciled in Silver with bad rows quarantined and steward corrections applied, then summarised in Gold for the model, with reports and run history around every run.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#475569"/></marker>
+    <marker id="aq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#D97706"/></marker>
+  </defs>
+  <rect width="1200" height="650" fill="#FFFFFF"/>
+
+  <!-- Sources -->
+  <text x="30" y="40" font-size="14" font-weight="700" fill="#1F3A4D">Sources</text>
+  <rect x="30" y="155" width="170" height="120" rx="10" fill="#F1F5F9" stroke="#94A3B8"/>
+  <text x="115" y="190" font-size="16" font-weight="700" fill="#1E293B" text-anchor="middle">Source files</text>
+  <text x="115" y="214" font-size="12.5" fill="#475569" text-anchor="middle">15 SynPUF OMOP tables</text>
+  <text x="115" y="234" font-size="12.5" fill="#475569" text-anchor="middle">.csv · .csv.gz · .csv.bz2</text>
+  <text x="115" y="254" font-size="12.5" fill="#475569" text-anchor="middle">SOURCE_DIR in config.py</text>
+
+  <rect x="30" y="420" width="170" height="100" rx="10" fill="#F1F5F9" stroke="#94A3B8"/>
+  <text x="115" y="452" font-size="15" font-weight="700" fill="#1E293B" text-anchor="middle">Steward</text>
+  <text x="115" y="471" font-size="15" font-weight="700" fill="#1E293B" text-anchor="middle">corrections</text>
+  <text x="115" y="495" font-size="12" fill="#475569" text-anchor="middle">data/corrections/*.csv</text>
+
+  <!-- Bronze -->
+  <text x="250" y="40" font-size="14" font-weight="700" fill="#1F3A4D">Extract</text>
+  <rect x="250" y="115" width="190" height="200" rx="10" fill="#F6E7D8" stroke="#B07A4A" stroke-width="1.5"/>
+  <text x="268" y="145" font-size="18" font-weight="700" fill="#7A4B22">1  Bronze</text>
+  <text x="268" y="165" font-size="12" fill="#7A4B22" font-family="Consolas, Menlo, monospace">ingest_bronze.py</text>
+  <text x="268" y="196" font-size="12.5" fill="#1E293B">• One table per OMOP table</text>
+  <text x="268" y="220" font-size="12.5" fill="#1E293B">• Every column kept as text</text>
+  <text x="268" y="244" font-size="12.5" fill="#1E293B">• .bz2 read in 250k chunks</text>
+  <text x="268" y="268" font-size="12.5" fill="#1E293B">• Downloads combined</text>
+  <text x="268" y="292" font-size="12.5" fill="#1E293B">• Fails on bad files</text>
+  <text x="345" y="338" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Consolas, Menlo, monospace">bronze_synpuf.duckdb</text>
+
+  <!-- Silver -->
+  <text x="490" y="40" font-size="14" font-weight="700" fill="#1F3A4D">Transform</text>
+  <rect x="490" y="60" width="270" height="310" rx="10" fill="#EEF1F4" stroke="#8A97A6" stroke-width="1.5"/>
+  <text x="508" y="90" font-size="18" font-weight="700" fill="#3F4B59">2  Silver</text>
+  <text x="508" y="110" font-size="12" fill="#3F4B59" font-family="Consolas, Menlo, monospace">build_silver.py</text>
+  <g font-size="13" fill="#1E293B">
+    <circle cx="518" cy="141" r="10" fill="#1F3A4D"/><text x="518" y="145.5" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text><text x="536" y="146">Drop empty rows</text>
+    <circle cx="518" cy="177" r="10" fill="#1F3A4D"/><text x="518" y="181.5" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text><text x="536" y="182">Fingerprint rows (_row_id)</text>
+    <circle cx="518" cy="213" r="10" fill="#1F3A4D"/><text x="518" y="217.5" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text><text x="536" y="218">Apply steward corrections</text>
+    <circle cx="518" cy="249" r="10" fill="#1F3A4D"/><text x="518" y="253.5" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text><text x="536" y="254">Validate person_id</text>
+    <circle cx="518" cy="285" r="10" fill="#1F3A4D"/><text x="518" y="289.5" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text><text x="536" y="290">Type columns (codes stay text)</text>
+    <circle cx="518" cy="321" r="10" fill="#1F3A4D"/><text x="518" y="325.5" font-size="11.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">6</text><text x="536" y="326">Reconcile row counts</text>
+  </g>
+  <text x="536" y="346" font-size="11.5" fill="#B45309">Bronze = Silver + quarantined + empty</text>
+  <text x="625" y="392" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Consolas, Menlo, monospace">silver_synpuf.duckdb</text>
+
+  <!-- Quarantine -->
+  <rect x="520" y="440" width="210" height="80" rx="10" fill="#FDE7C3" stroke="#D97706" stroke-width="1.5"/>
+  <text x="625" y="470" font-size="15" font-weight="700" fill="#92400E" text-anchor="middle" font-family="Consolas, Menlo, monospace">quarantine_&lt;table&gt;</text>
+  <text x="625" y="492" font-size="12.5" fill="#92400E" text-anchor="middle">Invalid person_id,</text>
+  <text x="625" y="509" font-size="12.5" fill="#92400E" text-anchor="middle">kept exactly as loaded</text>
+
+  <!-- Gold -->
+  <text x="810" y="40" font-size="14" font-weight="700" fill="#1F3A4D">Load</text>
+  <rect x="810" y="60" width="210" height="310" rx="10" fill="#FBF0CF" stroke="#C9A227" stroke-width="1.5"/>
+  <text x="828" y="90" font-size="18" font-weight="700" fill="#7A5C00">4  Gold</text>
+  <text x="828" y="110" font-size="12" fill="#7A5C00" font-family="Consolas, Menlo, monospace">build_gold.py + features.py</text>
+  <rect x="825" y="125" width="180" height="70" rx="7" fill="#FFFFFF" stroke="#E2C766"/>
+  <text x="838" y="148" font-size="13.5" font-weight="700" fill="#1E293B" font-family="Consolas, Menlo, monospace">patient_summary</text>
+  <text x="838" y="167" font-size="12" fill="#475569">One row per patient,</text>
+  <text x="838" y="184" font-size="12" fill="#475569">10 condition flags</text>
+  <rect x="825" y="205" width="180" height="70" rx="7" fill="#FFFFFF" stroke="#E2C766"/>
+  <text x="838" y="228" font-size="13.5" font-weight="700" fill="#1E293B" font-family="Consolas, Menlo, monospace">model_training</text>
+  <text x="838" y="247" font-size="12" fill="#475569">History before as-of date;</text>
+  <text x="838" y="264" font-size="12" fill="#475569">label: died within 12 months</text>
+  <rect x="825" y="285" width="180" height="70" rx="7" fill="#FFFFFF" stroke="#E2C766"/>
+  <text x="838" y="308" font-size="13.5" font-weight="700" fill="#1E293B" font-family="Consolas, Menlo, monospace">patient_features</text>
+  <text x="838" y="327" font-size="12" fill="#475569">Everyone alive at the end</text>
+  <text x="838" y="344" font-size="12" fill="#475569">of the data, to be scored</text>
+  <text x="915" y="392" font-size="11.5" fill="#64748B" text-anchor="middle" font-family="Consolas, Menlo, monospace">gold_synpuf.duckdb + Parquet</text>
+
+  <!-- Reports -->
+  <rect x="810" y="440" width="210" height="80" rx="10" fill="#F1F5F9" stroke="#94A3B8"/>
+  <text x="828" y="465" font-size="15" font-weight="700" fill="#1E293B">3 + 5  Reports</text>
+  <text x="828" y="486" font-size="11.5" fill="#475569" font-family="Consolas, Menlo, monospace">quarantine_metrics.csv</text>
+  <text x="828" y="506" font-size="11.5" fill="#475569" font-family="Consolas, Menlo, monospace">pipeline_audit_report.csv</text>
+
+  <!-- Model -->
+  <text x="1060" y="40" font-size="14" font-weight="700" fill="#1F3A4D">Next</text>
+  <rect x="1060" y="175" width="120" height="80" rx="10" fill="#0F766E" stroke="#0F766E"/>
+  <text x="1120" y="209" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">Model</text>
+  <text x="1120" y="231" font-size="12.5" fill="#CCFBF1" text-anchor="middle">train and score</text>
+  <rect x="1060" y="440" width="120" height="80" rx="10" fill="#F1F5F9" stroke="#94A3B8"/>
+  <text x="1120" y="474" font-size="14" font-weight="700" fill="#1E293B" text-anchor="middle">Email</text>
+  <text x="1120" y="494" font-size="12" fill="#475569" text-anchor="middle">audit report,</text>
+  <text x="1120" y="510" font-size="12" fill="#475569" text-anchor="middle">if set up</text>
+
+  <!-- Main flow arrows -->
+  <g stroke="#475569" stroke-width="2" fill="none">
+    <line x1="202" y1="215" x2="246" y2="215" marker-end="url(#a)"/>
+    <line x1="442" y1="215" x2="486" y2="215" marker-end="url(#a)"/>
+    <line x1="762" y1="215" x2="806" y2="215" marker-end="url(#a)"/>
+    <line x1="1022" y1="215" x2="1056" y2="215" marker-end="url(#a)"/>
+    <path d="M762 300 H785 V480 H806" marker-end="url(#a)"/>
+    <line x1="1022" y1="480" x2="1056" y2="480" marker-end="url(#a)"/>
+    <path d="M202 445 H468 V340 H486" marker-end="url(#a)"/>
+  </g>
+  <!-- Quarantine arrows -->
+  <line x1="625" y1="400" x2="625" y2="436" stroke="#D97706" stroke-width="2" marker-end="url(#aq)"/>
+  <line x1="518" y1="500" x2="204" y2="500" stroke="#D97706" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#aq)"/>
+  <text x="335" y="436" font-size="12" fill="#475569" text-anchor="middle">applied on every rebuild</text>
+  <text x="360" y="520" font-size="12" fill="#B45309" text-anchor="middle" font-family="Consolas, Menlo, monospace">reprocess_quarantine.py</text>
+  <text x="360" y="537" font-size="12" fill="#B45309" text-anchor="middle">writes files for a steward to fix</text>
+
+  <!-- Operations -->
+  <rect x="30" y="575" width="1150" height="50" rx="10" fill="#1F3A4D"/>
+  <text x="605" y="605" font-size="14" fill="#FFFFFF" text-anchor="middle"><tspan font-weight="700">Every run:</tspan><tspan dx="8">Bronze and Silver rebuilt from scratch  ·  stops at first failure  ·  logged to pipeline_runs.db  ·  Slack / email alert on failure  ·  old logs cleaned up</tspan></text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpiOTk0NDFhOC0yOGYxLTQ5ZjctOWJjZi0yNGRkYjZkODE0OWIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaARnm6Lx4p55wB4KMeLyqEwAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkNzk2NWFmOS0zNGUyLTRmZjAtOTgwMS0xYTBhYzI0NzY2ZWZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNodVjSvhFw/eGTx0Tf2viC9AAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggCb7dV3SWiiPtYvksV3UzJ0j3yaNHTEG/2TsBaOtVSSGkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaCjZ5cGLAJNJvqZCRIKAwUMAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIIEm/8PyeHmmPBb7KlHJ+jb9a8EmCBukHm5l18VEsenFZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSdGZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmI5OTQ0MWE4LTI4ZjEtNDlmNy05YmNmLTI0ZGRiNmQ4MTQ5Yi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjI3ZDg0MWE5LTJmODUtNGI3NC1hZDBmLWJhNDQxYzI2NzRlOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAJvt1XdJaKI+1i+SxXdTMnSPfJo0dMQb/ZOwFo61VJIaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggjRSoHfPg41AkLJElsX2rCkP/6aXVpdEdG93tYN8bnTCiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggD7b90U1FYmMEZvOVsGfamyZ1SRmFGYccr9OahoVs83d0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJlWSzbZUo5UtoFRrKOKf8H14fQSMpR7cMobavFKR+r6kG8pRQi8qnxiAF0dXQmN3+Wf0YIcnsMoBu4bvU71VdA=</c2pa:manifest></metadata></svg>

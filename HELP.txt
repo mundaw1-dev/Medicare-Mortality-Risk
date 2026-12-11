@@ -1,0 +1,120 @@
+I'll read the project's README and brief first so the explanation matches what's actually built.
+
+The project builds a **12-month mortality risk score for Medicare patients, with an explanation for every score**, and puts it in front of a care team as a worklist. It covers the whole chain, from raw claims files to a person deciding who to call. It runs on synthetic data, so it demonstrates the method and is not a clinical tool.
+
+## 1. The problem
+
+Care teams can't review every patient, and a risk score with no reason attached is hard to trust or act on. The project supports one decision: **which patients to review first, and why.** Clinically, that means finding people who may be in their last year of life early enough for advance care planning, medication review and palliative referral.
+
+| User | Gets |
+|---|---|
+| Care manager or clinician | A worklist of patients at 15% risk or more, still to review |
+| Clinical reviewer | The top factors raising and lowering each score |
+| Data team | A tested, rebuildable pipeline with reconciliation and run history |
+| Governance | Every number traceable to the model's output; the language model never invents scores |
+
+## 2. The data
+
+The data is **CMS SynPUF**: synthetic Medicare claims from 2008 to 2010, already in **OMOP** format. It comes as 15 compressed CSV files, one per OMOP table. It's free to download, and the project includes the 1,000-patient sample and the 100,000-patient extract.
+
+The model uses six tables:
+
+| Table | Rows (1,000-patient sample) | Used for |
+|---|---|---|
+| `condition_occurrence` | 160,322 | Chronic condition flags |
+| `drug_exposure` | 49,542 | Medication counts |
+| `visit_occurrence` | 47,457 | Visit, inpatient and emergency counts |
+| `observation_period` | 1,048 | Each patient's history window |
+| `person` | 1,000 | Age and sex |
+| `death` | 45 | The outcome being predicted |
+
+The other nine tables are loaded and cleaned but not yet used.
+
+## 3. The data pipeline (Bronze → Silver → Gold)
+
+This is a **medallion architecture** built in **DuckDB**, a single-file analytical database. Every run rebuilds all three layers, so results always match the latest data.
+
+- **Bronze (`ingest_bronze.py`):** loads every file exactly as it is. Codes and dates are kept as text, so an ICD-9 code like `0389` doesn't lose its leading zero.
+- **Silver (`build_silver.py`):** validates the data.
+  - Rows with a missing or invalid `person_id` are moved to a `quarantine_<table>`, not silently dropped.
+  - A data steward can fix quarantined rows in a CSV, and the fixes are reapplied on every rebuild.
+  - **Reconciliation:** for every table, the Bronze row count must equal Silver plus quarantined plus empty rows. Any mismatch fails the run.
+- **Gold (`build_gold.py`):** one summary row per patient. This is the single hand-off point between data engineering and modelling.
+- **Audit and history (`report_audit.py`, `run_history.py`):** every run is logged with its row counts, how long it took and which step failed, if any.
+
+The status screen you pasted earlier is this pipeline: 570,422 rows from Sources through Silver, 0 set aside, and 1,000 patients in Gold.
+
+## 4. The model
+
+- **Features (`features.py`, `conditions.py`):** age, sex, visit and admission counts, recent activity, medication counts, and chronic condition flags.
+- **Leak-free design:** every input comes from **before an "as-of" date**, and the label is death in the **12 months after** it. This was the project's most important fix. An earlier version used data up to each patient's death, which let the outcome leak into the inputs. It scored an AUC of 0.75, and that apparent signal disappeared once the leak was removed.
+- **Training (`train_optuna_mlflow.py`):** a random forest, tuned with **Optuna** (automatic hyperparameter search) and logged in **MLflow** (experiment tracking).
+- **Model registry (`model_store.py`):** each new model is registered as the **champion** or a **challenger**. A weaker retrain stays a challenger until someone promotes it, so a bad run can't silently replace a good model. The worklist's "Reload model" button picks up the current champion.
+- **Scoring (`predict_to_db.py`):** every living patient is scored.
+
+## 5. Explanations
+
+- **SHAP (`explain.py`):** each score is split into a baseline (the average risk) plus each feature's contribution **in percentage points**, and they add up exactly to the patient's score. These are the red and green "Why" bars on the worklist. They describe how the model reasoned, not what causes the risk.
+- **Plain-English explainer (`llm_explainer.py`, optional):** a local language model running in **Ollama** (by default qwen3:4b) rewrites the score and its factors as a short paragraph.
+  - **The language model never predicts anything.** It only rewords numbers it is given.
+  - **Grounding check:** every number in its reply is checked against the risk model's output. If any doesn't match, or Ollama isn't running, standard template wording is shown instead.
+  - `:cloud` models are warned against, because they send the prompt off the computer.
+  - `eval_llm.py` compares models for accuracy. It has been built but not yet run.
+
+## 6. What the user sees
+
+- **Care-team worklist and REST API (`app_api.py`, `api_client.html`):** the page you sent me first. It runs a **FastAPI** server at `127.0.0.1:8000`, protected by an API key.
+  - Ranked patients with their reasons
+  - Filters by risk, condition and age
+  - A detail panel showing visit and condition history
+  - Review statuses and notes, saved in `worklist.db`
+  - A what-if checker for a new patient
+  - The same features as API endpoints (`/worklist`, `/patients/{id}`, `/predict`, and so on)
+- **Streamlit app (`app.py`, `START.BAT`):** results, exploring patients, scoring a single patient, the Update button that rebuilds and retrains, and run history.
+- **Dashboard (`app_dashboard.py`):** an overview view.
+
+## 7. Operations
+
+- **One-click Windows setup:** `START.BAT` creates the environment and launches the app. `MAIN.BAT` and `BUILD.BAT` run everything from the command line.
+- **Docker:** `docker compose` runs the pipeline, app and API on any operating system.
+- **Unattended runs:** a nightly Windows Task Scheduler job (`pipeline_task.xml`) runs the pipeline. If a step fails, a **Slack and email alert** names it. Old logs are cleaned up automatically.
+- **Demo mode (`DEMO.BAT`):** injects deliberately bad rows to show quarantine and correction working.
+
+## 8. Quality
+
+- **Tests:** 113 tests, all passing at last run, with a **90% coverage gate** on the pipeline code. There are also separate tests for features, the model, the API and the language-model explainer.
+- **CI:** a GitHub Actions workflow runs Black (formatting), Flake8 (linting) and the tests on Windows and Linux.
+- **Pre-commit hooks:** run the same checks before each commit, and block committing `.env` and large files.
+- **Still to merge:** a standalone version of the pipeline has extra checks: orphan IDs, duplicate keys, dates out of order, events after death, an empty-Gold guard and PostgreSQL support.
+
+## 9. The results, and what they mean
+
+| Run | Test patients | Deaths in window | AUC | Top 50 who died | Predicted vs actual |
+|---|---|---|---|---|---|
+| 100,000 patients | 17,137 | 275 | **0.52** | 0 | 1.6% vs 1.6% |
+| 1,000 patients | 188 | **2** | 0.70 | 1 | 1.6% vs 1.1% |
+
+- **The model is well calibrated but can't tell patients apart.** Its average predictions are right, but everyone sits between about 1% and 2%.
+- **The 1,000-patient AUC is noise.** It rests on **two** deaths, even fewer than the roughly nine I guessed earlier.
+- **The data is the reason, not the model.** SynPUF's 12-month death rate is flat with age (1.3% to 1.8% from under 65 to over 90), whereas in real Medicare data it rises steeply. All 33 candidate features, and every model type tried, score AUC 0.49 to 0.51. CMS itself says the file has very limited research value, because the synthesis breaks the links between a patient's history and their outcome.
+
+**Framed fairly, the project's success is the engineering, not the predictions.** It also shows a rigorous evaluation that caught a leak and proved the data has no signal.
+
+## 10. Limitations
+
+- Synthetic data only, and not a medical device.
+- SHAP shows associations, not causes.
+- **Condition flags use ICD-9 codes**, so they would all be 0 on ICD-10 or SNOMED data. They need switching to OMOP concept IDs.
+- **The A&E visit feature is always 0 on SynPUF**, because SynPUF never codes a visit as an emergency.
+
+## 11. What's next
+
+1. Switch the condition flags to standard OMOP concepts.
+2. Fix or remove the A&E visits feature.
+3. Add precision-recall AUC, and ideally confidence intervals, to `evaluation.py`.
+4. Merge in the standalone pipeline's checks.
+5. Run `eval_llm.py` on the candidate language models.
+6. Report performance by sex and age group.
+7. Validate on real, governed OMOP data, which is the only step that can show whether the model actually works.
+
+The project already has its own write-ups for different audiences, all in `docs\`: `PROJECT_BRIEF.md`, `USER_GUIDE.md`, `DATA_PIPELINE.md`, `STAR_TALK_TRACK.md` for interviews, `MEDIUM_ARTICLE.md`, and the slide decks.

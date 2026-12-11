@@ -1,0 +1,34 @@
+
+[flake8]
+# Match Black's default line length
+max-line-length = 88
+
+# Ignore rules that conflict with Black formatting
+# E203: whitespace before ':' (in slice expressions)
+# W503: line break before binary operator
+extend-ignore = E203, W503
+
+# Exclude directories that do not contain project source code
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    venv,
+    env,
+    logs,
+    data,
+    build,
+    dist,
+    .pytest_cache,
+    _to_delete,
+    data_1000,
+    data_100000
+
+# Data-prep tools (prep/): long SQL strings and messages, and a few long
+# functions that read top to bottom. Black still formats them.
+per-file-ignores =
+    prep/*.py: E501, C901, E731, E741
+
+# Optional: Set maximum cyclomatic complexity per function
+max-complexity = 12
+

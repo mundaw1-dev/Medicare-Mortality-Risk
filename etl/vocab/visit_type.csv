@@ -1,0 +1,12 @@
+source_value,concept_id,meaning
+inpatient,9201,Inpatient visit
+ip,9201,Inpatient visit
+elective admission,9201,Inpatient visit
+non-elective admission,9201,Inpatient visit
+emergency,9203,Emergency room visit
+a&e,9203,Emergency room visit
+ed attendance,9203,Emergency room visit
+outpatient,9202,Outpatient visit
+op,9202,Outpatient visit
+clinic,9202,Outpatient visit
+day case,9202,Outpatient visit

@@ -1,0 +1,69 @@
+
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medicare-mortality-risk"
+version = "1.0.0"
+description = "Medicare 12-month mortality risk: DuckDB medallion pipeline, leak-free model, care-team worklist and API"
+readme = "README.md"
+requires-python = ">=3.10"
+# One list of packages for everything (pip, Docker, CI): requirements.txt.
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools]
+py-modules = []  # scripts in a folder, not an installable package
+
+[tool.black]
+line-length = 88
+target-version = ['py310']
+include = '\.py$'
+exclude = '''
+(
+  /(
+      \.eggs         # exclude standard root directories
+    | \.git
+    | \.hg
+    | \.mypy_cache
+    | \.tox
+    | \.venv
+    | _build
+    | buck-out
+    | build
+    | dist
+    | _to_delete
+    | data_1000
+    | data_100000
+  )/
+)
+'''
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+# --cov with no value measures exactly the files in [tool.coverage.run] include.
+# --cov-config is explicit so worker processes (model training) report the same way.
+addopts = "--cov --cov-config=pyproject.toml --cov-report=term-missing --cov-fail-under=90"
+testpaths = ["tests"]
+# Tests live in tests/; this lets them import the project modules in the root.
+pythonpath = ["."]
+
+[tool.coverage.run]
+# Gate only the pipeline layers. Alerting, config and tooling scripts are
+# still tested, but don't dilute (or pad) the number that matters.
+branch = true
+include = [
+    "ingest_bronze.py",
+    "build_silver.py",
+    "build_gold.py",
+    "silver_checks.py",
+    "export_quarantine_metrics.py",
+    "report_audit.py",
+    "reprocess_quarantine.py",
+    "run_history.py",
+]
+
+
